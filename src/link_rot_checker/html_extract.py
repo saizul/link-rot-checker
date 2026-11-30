@@ -38,6 +38,47 @@ CHECKED_LINK_RELS = frozenset(
     }
 )
 _WS = re.compile(r"\s+")
+#: Tags whose ``srcset`` attribute lists image candidates (``<img>``, ``<source>`` in ``<picture>``).
+SRCSET_TAGS = frozenset({"img", "source"})
+_SRCSET_SPACE = " \t\n\r\f"
+
+
+def parse_srcset(value: str) -> list[str]:
+    """Return the candidate URLs of a ``srcset`` attribute, in order and without duplicates.
+
+    Follows the HTML "parse a srcset attribute" algorithm closely enough for link checking: a
+    candidate is a URL followed by optional width/density descriptors, candidates are separated by
+    commas, and commas inside a URL (``a,b.jpg``) or inside descriptor parentheses are kept.
+    """
+    urls: list[str] = []
+    pos, end = 0, len(value)
+    while pos < end:
+        while pos < end and (value[pos] in _SRCSET_SPACE or value[pos] == ","):
+            pos += 1
+        if pos >= end:
+            break
+        start = pos
+        while pos < end and value[pos] not in _SRCSET_SPACE:
+            pos += 1
+        url = value[start:pos]
+        if url.endswith(","):
+            url = url.rstrip(",")
+        else:
+            # skip the descriptors up to the next comma that is not inside parentheses
+            depth = 0
+            while pos < end:
+                char = value[pos]
+                if char == "(":
+                    depth += 1
+                elif char == ")" and depth:
+                    depth -= 1
+                elif char == "," and not depth:
+                    pos += 1
+                    break
+                pos += 1
+        if url and url not in urls:
+            urls.append(url)
+    return urls
 
 
 @dataclass
@@ -103,6 +144,7 @@ class _Parser(HTMLParser):
         elif tag == "img":
             if attr.get("src"):
                 self.page.links.append(RawLink(attr["src"], "img", "src", anchor=attr.get("alt", "")))
+            self._add_srcset(tag, attr, anchor=attr.get("alt", ""))
             # An image inside an <a> gives the link its alt text as anchor text.
             if self._anchor_stack and attr.get("alt"):
                 self._anchor_stack[-1][1].append(attr["alt"])
@@ -129,6 +171,15 @@ class _Parser(HTMLParser):
         for attribute in LINK_ATTRIBUTES.get(tag, ()):
             if attr.get(attribute):
                 self.page.links.append(RawLink(attr[attribute], tag, attribute))
+        if tag in SRCSET_TAGS:
+            self._add_srcset(tag, attr)
+
+    def _add_srcset(self, tag: str, attr: dict[str, str], *, anchor: str = "") -> None:
+        """Add every ``srcset`` candidate that is not already the element's ``src``."""
+        src = attr.get("src", "").strip()
+        for url in parse_srcset(attr.get("srcset", "")):
+            if url != src:
+                self.page.links.append(RawLink(url, tag, "srcset", anchor=anchor))
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)

@@ -1,4 +1,6 @@
-from link_rot_checker.html_extract import parse_html
+import pytest
+
+from link_rot_checker.html_extract import parse_html, parse_srcset
 
 
 def test_links_anchor_text_and_tags():
@@ -51,3 +53,43 @@ def test_text_excludes_scripts_and_is_capped():
     page = parse_html("<style>.x{}</style><p>" + "word " * 10000 + "</p>", max_text=100)
     assert len(page.text) <= 100
     assert ".x" not in page.text
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("", []),
+        ("/a.jpg", ["/a.jpg"]),
+        ("/a.jpg 1x, /a@2x.jpg 2x", ["/a.jpg", "/a@2x.jpg"]),
+        ("  /s.jpg 480w ,\n/m.jpg  800w,/l.jpg 1200w  ", ["/s.jpg", "/m.jpg", "/l.jpg"]),
+        ("/a,b.jpg 1x, /c.jpg 2x", ["/a,b.jpg", "/c.jpg"]),
+        ("/a.jpg,/b.jpg", ["/a.jpg,/b.jpg"]),  # no space after the comma: one URL, as in browsers
+        ("/a.jpg,, ,/b.jpg 2x,", ["/a.jpg", "/b.jpg"]),
+        ("/a.jpg 1x, /a.jpg 2x", ["/a.jpg"]),
+        ("/a.jpg foo(1, 2) 1x, /b.jpg 2x", ["/a.jpg", "/b.jpg"]),
+    ],
+)
+def test_parse_srcset(value, expected):
+    assert parse_srcset(value) == expected
+
+
+def test_srcset_candidates_on_img_and_picture_source():
+    page = parse_html(
+        """<picture>
+        <source type="image/webp" srcset="/hero.webp 1x, /hero@2x.webp 2x">
+        <img src="/hero.jpg" srcset="/hero.jpg 1x, /hero@2x.jpg 2x" alt="Hero">
+        </picture>
+        <a href="/gallery"><img srcset="/thumb-400.jpg 400w, /thumb-800.jpg 800w" alt="Gallery"></a>"""
+    )
+    srcset = [(link.url, link.tag) for link in page.links if link.attribute == "srcset"]
+    assert srcset == [
+        ("/hero.webp", "source"),
+        ("/hero@2x.webp", "source"),
+        ("/hero@2x.jpg", "img"),  # /hero.jpg is already the src and is not listed twice
+        ("/thumb-400.jpg", "img"),
+        ("/thumb-800.jpg", "img"),
+    ]
+    by_url = {link.url: link for link in page.links}
+    assert by_url["/hero@2x.jpg"].anchor == "Hero"
+    assert by_url["/hero.jpg"].attribute == "src"
+    assert by_url["/gallery"].anchor == "Gallery"
