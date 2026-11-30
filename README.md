@@ -72,7 +72,8 @@ That is the bundled demo site (`examples/demo-site/`), served with `python -m ht
 - **robots.txt**: respected for crawled pages (RFC 9309: 4xx = allow all, 5xx or unreachable = disallow all),
   `Crawl-delay` is applied to the per-host rate limit. `--no-robots` for sites you own.
 - **Links collected**: `<a>`, `<area>`, `<img>`, `<source>`, `<video>`, `<audio>`, `<iframe>`, `<script>`,
-  `<embed>`, `<object>`, `<link rel=stylesheet|icon|canonical|alternate|...>` and meta refresh, with the source
+  `<embed>`, `<object>`, `<link rel=stylesheet|icon|canonical|alternate|...>`, every `srcset` candidate on `<img>`
+  and `<source>` (responsive images, `<picture>`) and meta refresh, with the source
   page, anchor text (or `alt`, `aria-label`, `title`), the tag and `nofollow`. `mailto:`, `tel:`, `javascript:` and
   fragments are ignored.
 - **Checker**: every unique target exactly once. Pages already fetched by the crawler are not requested again.
@@ -352,7 +353,7 @@ against the demo site served on `127.0.0.1`, and builds and runs the Docker imag
   are missed; English phrases are best covered.
 - Some sites answer automated requests with 403, 429 or 999 (LinkedIn) even for live pages; external ones are
   reported as `skipped` so you can verify them by hand.
-- `<form action>`, `srcset` and CSS `url(...)` references are not checked.
+- `<form action>`, `imagesrcset` on `<link rel=preload>` and CSS `url(...)` references are not checked.
 - The Wayback Machine availability API returns only the closest capture; if that capture is not a 200, no
   suggestion is made even if an older good capture exists (use `--wayback-timestamp` to look further back). The
   API is a free public service and can be slow or return empty answers.

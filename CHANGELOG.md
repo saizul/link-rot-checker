@@ -12,6 +12,9 @@ All notable changes to this project are documented here. The format follows
   report and fails only on targets that became a problem since then, or became more severe. The summary lists new,
   worse and fixed targets, and the JSON report gains an optional `baseline` object (`source`, `new`, `worse`,
   `fixed`, `unchanged`); schema 1 is otherwise unchanged.
+- `srcset` support: every image candidate in the `srcset` attribute of `<img>` and `<source>` (including
+  `<picture>` sources) is now collected and checked as an asset, with `srcset` as the attribute. Candidates that
+  repeat the element's `src` are not listed twice, and commas inside a URL are handled as the HTML standard does.
 - Contributor community files: `CODE_OF_CONDUCT.md`, issue templates and a pull request template.
 
 ## [0.1.0] - 2026-11-15
